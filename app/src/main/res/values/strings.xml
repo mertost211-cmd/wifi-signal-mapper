@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">WiFi Sinyal Haritası</string>
+    <string name="app_title">🏠 WiFi Sinyal Haritası</string>
+    <string name="room_hint">Oda adı (örn: salon, mutfak)</string>
+    <string name="measure_button">Ölç ve Kaydet</string>
+    <string name="reset_button">Verileri Sıfırla</string>
+    <string name="results_title">Odalara Göre Sinyal (en güçlüden en zayıfa)</string>
+</resources>
