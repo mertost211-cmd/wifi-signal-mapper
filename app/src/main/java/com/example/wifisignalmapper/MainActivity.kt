@@ -75,3 +75,89 @@ class MainActivity : AppCompatActivity() {
             if (dataFile.exists()) dataFile.delete()
             statusText.text = "Veriler sıfırlandı."
             refreshList()
+        }
+    }
+
+    private fun requestPermissionAndMeasure() {
+        val hasPermission = ContextCompat.checkSelfPermission(
+            this, Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+
+        if (hasPermission) {
+            performMeasurement()
+        } else {
+            permissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+        }
+    }
+
+    private fun performMeasurement() {
+        val room = roomInput.text.toString().trim()
+        if (room.isEmpty()) return
+
+        val wifiManager =
+            applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+        val info = wifiManager.connectionInfo
+
+        if (info == null || info.networkId == -1) {
+            statusText.text = "WiFi'a bağlı değilsin gibi görünüyor."
+            return
+        }
+
+        val rssi = info.rssi
+        val ssid = info.ssid?.replace("\"", "") ?: "Bilinmiyor"
+        val reading = Reading(room, ssid, rssi, System.currentTimeMillis())
+
+        readings.add(reading)
+        appendReadingToFile(reading)
+
+        statusText.text = "[$room] $ssid: $rssi dBm — kaydedildi (${describeStrength(rssi)})"
+        refreshList()
+    }
+
+    private fun describeStrength(rssi: Int): String {
+        return when {
+            rssi >= -50 -> "mükemmel"
+            rssi >= -67 -> "iyi"
+            rssi >= -80 -> "zayıf"
+            else -> "çok zayıf"
+        }
+    }
+
+    private fun appendReadingToFile(r: Reading) {
+        dataFile.appendText("${r.timestamp},${r.room},${r.ssid},${r.rssi}\n")
+    }
+
+    private fun loadReadings() {
+        readings.clear()
+        if (!dataFile.exists()) return
+        dataFile.readLines().forEach { line ->
+            val parts = line.split(",")
+            if (parts.size == 4) {
+                val ts = parts[0].toLongOrNull() ?: return@forEach
+                val rssi = parts[3].toIntOrNull() ?: return@forEach
+                readings.add(Reading(parts[1], parts[2], rssi, ts))
+            }
+        }
+    }
+
+    private fun refreshList() {
+        val averages = readings
+            .groupBy { it.room }
+            .map { (room, list) ->
+                val avg = list.map { it.rssi }.average()
+                Triple(room, avg, list.size)
+            }
+            .sortedByDescending { it.second }
+
+        val lines = averages.map { (room, avg, count) ->
+            val label = describeStrength(avg.toInt())
+            "%.0f dBm  —  %s  (%d ölçüm, %s)".format(avg, room, count, label)
+        }
+
+        resultsList.adapter = ArrayAdapter(
+            this,
+            android.R.layout.simple_list_item_1,
+            lines
+        )
+    }
+}
